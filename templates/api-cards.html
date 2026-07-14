@@ -1,0 +1,218 @@
+{{define "api-cards.html"}}
+{{if not .}}
+<div
+  class="lg:col-span-2 surface rounded-3xl flex flex-col items-center justify-center p-16 text-center animate-fadeIn"
+>
+  <div
+    class="h-14 w-14 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-violet-600/20 border border-indigo-400/20 flex items-center justify-center mb-5"
+  >
+    <svg
+      class="w-6 h-6 text-indigo-300"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      viewBox="0 0 24 24"
+    >
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M9.348 14.652a3.75 3.75 0 010-5.304m5.304 0a3.75 3.75 0 010 5.304m-7.425 2.121a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12z"
+      ></path>
+    </svg>
+  </div>
+  <h3 class="font-display text-xl font-bold text-white mb-2">
+    No APIs being monitored yet
+  </h3>
+  <p class="text-zinc-500 text-sm mb-7 max-w-sm leading-relaxed">
+    Add your first API and we'll start checking it every 5 minutes — tracking
+    uptime, response times and incidents.
+  </p>
+  <button
+    onclick="openAddModal()"
+    class="btn-primary px-5 py-2.5 rounded-xl font-semibold text-sm"
+  >
+    + Add your first API
+  </button>
+</div>
+{{else}}
+{{range .}}{{template "api-card" .}}{{end}}
+{{end}}
+{{end}}
+
+{{define "api-card"}}
+<div
+  id="api-{{.Id}}"
+  class="api-card rounded-2xl animate-slideIn"
+  data-status="{{.Status}}"
+  data-response="{{.ResponseTime}}"
+  data-name="{{.Name}}"
+>
+  <!-- status accent line -->
+  <div
+    class="h-px w-full rounded-t-2xl
+      {{if eq .Status "up"}}accent-up
+      {{else if eq .Status "down"}}accent-down
+      {{else if eq .Status "degraded"}}accent-degraded
+      {{else}}accent-unknown
+      {{end}}"
+  ></div>
+
+  <div class="p-6">
+    <!-- Card Header -->
+    <div class="flex justify-between items-start gap-3 mb-5">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5">
+          <span class="relative flex h-2 w-2 flex-shrink-0">
+            {{if eq .Status "up"}}
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+            {{else if eq .Status "down"}}
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-60"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-400"></span>
+            {{else if eq .Status "degraded"}}
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
+            {{else}}
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-zinc-500"></span>
+            {{end}}
+          </span>
+          <h2 class="font-display text-base font-bold text-white tracking-tight truncate">
+            {{.Name}}
+          </h2>
+        </div>
+      </div>
+      <span
+        class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full flex-shrink-0
+          {{if eq .Status "up"}} bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/25
+          {{else if eq .Status "down"}} bg-rose-400/10 text-rose-300 ring-1 ring-inset ring-rose-400/25
+          {{else if eq .Status "degraded"}} bg-amber-400/10 text-amber-300 ring-1 ring-inset ring-amber-400/25
+          {{else}} bg-zinc-400/10 text-zinc-400 ring-1 ring-inset ring-zinc-400/20
+          {{end}}"
+      >
+        {{.Status}}
+      </span>
+    </div>
+
+    <!-- Inline metrics -->
+    <div
+      class="grid grid-cols-3 divide-x divide-white/[0.06] rounded-xl bg-white/[0.02] border border-white/[0.06] mb-5"
+    >
+      <div class="px-4 py-3">
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500 mb-1">
+          Uptime {{.WindowDays}}d
+        </div>
+        <div class="text-base font-bold tabular-nums {{.UptimeClass}}">
+          {{.UptimePct}}
+        </div>
+      </div>
+
+      <div class="px-4 py-3">
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500 mb-1">
+          Response
+        </div>
+        <div
+          class="text-base font-bold tabular-nums
+            {{if eq .LastCheck "never"}}text-zinc-500
+            {{else if lt .ResponseTime 300}}text-emerald-400
+            {{else if lt .ResponseTime 1000}}text-amber-400
+            {{else}}text-rose-400
+            {{end}}"
+        >
+          {{if eq .LastCheck "never"}}—{{else}}{{.ResponseTime}}ms{{end}}
+        </div>
+      </div>
+
+      <div class="px-4 py-3">
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500 mb-1">
+          Incidents 24h
+        </div>
+        <div
+          class="text-base font-bold tabular-nums {{if gt .Incidents24h 0}}text-rose-400{{else}}text-zinc-300{{end}}"
+        >
+          {{.Incidents24h}}
+        </div>
+      </div>
+    </div>
+
+    <!-- 90-Day Uptime -->
+    <div class="mb-5">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-[11px] font-semibold uppercase tracking-widest text-zinc-500"
+          >{{.WindowDays}}-day uptime</span
+        >
+        <span class="text-[10px] text-zinc-600">{{.WindowDays}} days ago → today</span>
+      </div>
+      <div class="uptime-bar">
+        {{range .Days}}
+        <div
+          class="uptime-day {{.Class}}"
+          data-tooltip="{{.Tooltip}}"
+        ></div>
+        {{end}}
+      </div>
+    </div>
+
+    <!-- Last checked + Actions -->
+    <div
+      class="flex items-center justify-between gap-3 pt-4 border-t border-white/[0.06]"
+    >
+      <div class="flex items-center gap-1.5 text-xs text-zinc-500 min-w-0">
+        <svg
+          class="w-3.5 h-3.5 flex-shrink-0"
+          fill="currentColor"
+          viewBox="0 0 20 20"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z"
+            clip-rule="evenodd"
+          ></path>
+        </svg>
+        <span class="truncate">
+          <span class="text-zinc-300">{{.LastCheck}}</span>
+          {{if .LastCheckAgo}}<span class="text-zinc-600"> · {{.LastCheckAgo}}</span>{{end}}
+        </span>
+      </div>
+
+      <div class="flex gap-2 flex-shrink-0">
+        <button
+          hx-get="/apis/{{.Id}}/history"
+          hx-vals="js:{days: window.uptimeDays}"
+          hx-target="#modal-content"
+          hx-swap="innerHTML"
+          onclick="openModal()"
+          class="surface surface-hover text-zinc-300 text-[13px] font-medium py-2 px-4 rounded-lg"
+        >
+          History
+        </button>
+        <button
+          hx-post="/apis/{{.Id}}/check"
+          hx-vals="js:{days: window.uptimeDays}"
+          hx-target="#api-{{.Id}}"
+          hx-swap="outerHTML"
+          hx-disabled-elt="this"
+          class="btn-primary flex items-center justify-center gap-2 disabled:opacity-60 text-[13px] font-semibold py-2 px-4 rounded-lg"
+        >
+          <span class="htmx-indicator">
+            <svg class="animate-spin h-3.5 w-3.5" fill="none" viewBox="0 0 24 24">
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"
+              ></circle>
+              <path
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+              ></path>
+            </svg>
+          </span>
+          Check now
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}

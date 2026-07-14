@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Recovered — {{.ApiName}}</title>
+    <!--[if mso]>
+      <style>
+        table {
+          border-collapse: collapse;
+        }
+      </style>
+    <![endif]-->
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background-color: #ffffff;
+      -webkit-text-size-adjust: 100%;
+    "
+  >
+    <!-- preheader (inbox preview text, invisible in the email body) -->
+    <div
+      style="
+        display: none;
+        max-height: 0;
+        overflow: hidden;
+        mso-hide: all;
+        font-size: 1px;
+        line-height: 1px;
+        color: #ffffff;
+      "
+    >
+      {{.ApiName}} recovered after {{.DowntimeDuration}} of downtime.
+    </div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="540"
+            cellpadding="0"
+            cellspacing="0"
+            style="width: 100%; max-width: 540px"
+          >
+            <tr>
+              <td
+                style="
+                  padding: 56px 24px 48px 24px;
+                  font-family:
+                    -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;,
+                    Roboto, Helvetica, Arial, sans-serif;
+                "
+              >
+                <!-- status label -->
+                <p
+                  style="
+                    margin: 0 0 16px 0;
+                    font-size: 12px;
+                    font-weight: 600;
+                    letter-spacing: 1.2px;
+                    text-transform: uppercase;
+                    color: #059669;
+                  "
+                >
+                  ● Recovered
+                </p>
+
+                <h1
+                  style="
+                    margin: 0 0 12px 0;
+                    font-size: 24px;
+                    line-height: 1.25;
+                    font-weight: 600;
+                    letter-spacing: -0.4px;
+                    color: #111111;
+                  "
+                >
+                  {{.ApiName}} is back online
+                </h1>
+
+                <p
+                  style="
+                    margin: 0 0 36px 0;
+                    font-size: 15px;
+                    line-height: 1.6;
+                    color: #555555;
+                  "
+                >
+                  The service has recovered and is responding normally again.
+                  Monitoring continues as usual.
+                </p>
+
+                <!-- details -->
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  style="font-size: 14px; line-height: 1.5"
+                >
+                  <tr>
+                    <td
+                      style="
+                        padding: 12px 0;
+                        border-top: 1px solid #eaeaea;
+                        color: #888888;
+                        width: 130px;
+                        vertical-align: top;
+                      "
+                    >
+                      Endpoint
+                    </td>
+                    <td
+                      style="
+                        padding: 12px 0;
+                        border-top: 1px solid #eaeaea;
+                        word-break: break-all;
+                      "
+                    >
+                      <a
+                        href="{{.ApiUrl}}"
+                        style="color: #111111; text-decoration: underline"
+                        >{{.ApiUrl}}</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td
+                      style="
+                        padding: 12px 0;
+                        border-top: 1px solid #eaeaea;
+                        color: #888888;
+                        vertical-align: top;
+                      "
+                    >
+                      Downtime
+                    </td>
+                    <td
+                      style="
+                        padding: 12px 0;
+                        border-top: 1px solid #eaeaea;
+                        color: #111111;
+                      "
+                    >
+                      {{.DowntimeDuration}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td
+                      style="
+                        padding: 12px 0;
+                        border-top: 1px solid #eaeaea;
+                        border-bottom: 1px solid #eaeaea;
+                        color: #888888;
+                        vertical-align: top;
+                      "
+                    >
+                      Recovered at
+                    </td>
+                    <td
+                      style="
+                        padding: 12px 0;
+                        border-top: 1px solid #eaeaea;
+                        border-bottom: 1px solid #eaeaea;
+                        color: #111111;
+                      "
+                    >
+                      {{.RecoveryTime}}
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- CTA -->
+                <table
+                  role="presentation"
+                  cellpadding="0"
+                  cellspacing="0"
+                  style="margin-top: 36px"
+                >
+                  <tr>
+                    <td>
+                      <a
+                        href="{{.DashboardUrl}}"
+                        style="
+                          display: inline-block;
+                          background-color: #111111;
+                          color: #ffffff;
+                          font-size: 14px;
+                          font-weight: 500;
+                          text-decoration: none;
+                          padding: 11px 24px;
+                          border-radius: 8px;
+                        "
+                        >View dashboard</a
+                      >
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- footer -->
+                <p
+                  style="
+                    margin: 48px 0 0 0;
+                    padding-top: 24px;
+                    border-top: 1px solid #eaeaea;
+                    font-size: 12px;
+                    line-height: 1.7;
+                    color: #999999;
+                  "
+                >
+                  Automated notification generated at {{.GeneratedAt}}<br />
+                  © {{.Year}} Dude Inc.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

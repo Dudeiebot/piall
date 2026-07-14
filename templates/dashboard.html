@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Status Monitor</title>
+
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "sans-serif"],
+              display: ["Space Grotesk", "Inter", "sans-serif"],
+            },
+            animation: {
+              slideIn: "slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+              fadeIn: "fadeIn 0.4s ease-out",
+            },
+            keyframes: {
+              slideIn: {
+                "0%": {
+                  transform: "translateY(10px) scale(0.99)",
+                  opacity: "0",
+                },
+                "100%": { transform: "translateY(0) scale(1)", opacity: "1" },
+              },
+              fadeIn: {
+                "0%": { opacity: "0" },
+                "100%": { opacity: "1" },
+              },
+            },
+          },
+        },
+      };
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      body {
+        font-family: "Inter", sans-serif;
+        background: #060608;
+        font-feature-settings: "cv11", "ss01";
+      }
+
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      ::selection {
+        background: rgba(129, 140, 248, 0.35);
+      }
+
+      /* elevated glass surface */
+      .surface {
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.04),
+          rgba(255, 255, 255, 0.015)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .surface-hover {
+        transition:
+          border-color 0.2s,
+          background 0.2s,
+          transform 0.2s;
+      }
+      .surface-hover:hover {
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.06),
+          rgba(255, 255, 255, 0.025)
+        );
+        border-color: rgba(255, 255, 255, 0.14);
+      }
+
+      /* api card */
+      .api-card {
+        position: relative;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.035),
+          rgba(255, 255, 255, 0.012)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        transition:
+          transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 0.25s,
+          box-shadow 0.25s;
+      }
+      .api-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(255, 255, 255, 0.16);
+        box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+      }
+
+      /* thin status accent along the top edge of a card */
+      .accent-up {
+        background: linear-gradient(90deg, transparent, #34d399, transparent);
+      }
+      .accent-down {
+        background: linear-gradient(90deg, transparent, #fb7185, transparent);
+      }
+      .accent-degraded {
+        background: linear-gradient(90deg, transparent, #fbbf24, transparent);
+      }
+      .accent-unknown {
+        background: linear-gradient(90deg, transparent, #71717a, transparent);
+      }
+
+      /* no overflow:hidden here — it would clip the hover tooltips */
+      .uptime-bar {
+        height: 36px;
+        display: flex;
+        gap: 2px;
+        align-items: stretch;
+      }
+
+      .uptime-day {
+        flex: 1;
+        min-width: 1px;
+        border-radius: 99px;
+        transition:
+          transform 0.15s,
+          filter 0.15s;
+      }
+
+      .uptime-day:hover {
+        transform: scaleY(1.18);
+        filter: brightness(1.35);
+      }
+
+      /* single shared tooltip element, attached to <body> and positioned with
+         JS so it can never be clipped by overflow/transform ancestors */
+      #day-tooltip {
+        position: fixed;
+        z-index: 9999;
+        background: #131316;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #e4e4e7;
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+        opacity: 0;
+        transform: translateY(4px);
+        transition:
+          opacity 0.12s ease-out,
+          transform 0.12s ease-out;
+      }
+      #day-tooltip.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .filter-btn {
+        transition: all 0.15s;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        color: #a1a1aa;
+      }
+
+      .filter-btn:hover {
+        background: rgba(255, 255, 255, 0.07);
+        color: #e4e4e7;
+      }
+
+      .filter-btn.active {
+        background: #fafafa;
+        border-color: #fafafa;
+        color: #09090b;
+      }
+
+      .range-btn {
+        transition: all 0.15s;
+        color: #a1a1aa;
+        border-radius: 8px;
+      }
+      .range-btn:hover {
+        color: #e4e4e7;
+      }
+      .range-btn.active {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fafafa;
+      }
+
+      /* primary button — solid white, monochrome modern */
+      .btn-primary {
+        background: #fafafa;
+        color: #09090b;
+        transition:
+          background 0.15s,
+          transform 0.15s,
+          box-shadow 0.15s;
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.4),
+          0 8px 24px -8px rgba(250, 250, 250, 0.25);
+      }
+      .btn-primary:hover {
+        background: #ffffff;
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.4),
+          0 10px 28px -8px rgba(250, 250, 250, 0.35);
+      }
+      .btn-primary:active {
+        transform: translateY(1px);
+      }
+
+      .htmx-indicator {
+        display: none;
+      }
+      .htmx-request .htmx-indicator,
+      .htmx-request.htmx-indicator {
+        display: inline-flex;
+      }
+    </style>
+  </head>
+
+  <body class="text-zinc-200 antialiased min-h-screen">
+    <!-- ambient background -->
+    <div
+      class="pointer-events-none fixed inset-0 overflow-hidden"
+      aria-hidden="true"
+    >
+      <div
+        class="absolute -top-56 left-1/3 h-[32rem] w-[44rem] -translate-x-1/2 rounded-full bg-indigo-600/[0.10] blur-[120px]"
+      ></div>
+      <div
+        class="absolute -top-32 right-0 h-[24rem] w-[28rem] rounded-full bg-violet-600/[0.07] blur-[120px]"
+      ></div>
+      <div
+        class="absolute bottom-0 left-0 h-[20rem] w-[26rem] rounded-full bg-emerald-500/[0.04] blur-[120px]"
+      ></div>
+      <!-- faint grid -->
+      <div
+        class="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_70%_50%_at_50%_0%,black,transparent)]"
+      ></div>
+    </div>
+
+    <!-- Sticky nav -->
+    <nav
+      class="sticky top-0 z-40 border-b border-white/[0.06] bg-[#060608]/80 backdrop-blur-xl"
+    >
+      <div
+        class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3"
+      >
+        <div class="flex items-center min-w-0">
+          <span
+            class="font-display font-bold text-white text-[15px] tracking-tight truncate"
+            >API Status Monitor</span
+          >
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div
+            class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full surface"
+          >
+            <span class="relative flex h-1.5 w-1.5">
+              <span
+                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"
+              ></span>
+              <span
+                class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400"
+              ></span>
+            </span>
+            <span
+              class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+              >Live</span
+            >
+          </div>
+
+          <button
+            hx-get="/status"
+            hx-vals="js:{days: window.uptimeDays}"
+            hx-target="#status-grid"
+            hx-swap="innerHTML"
+            class="flex items-center gap-2 px-3.5 py-2 rounded-lg surface surface-hover text-[13px] font-medium text-zinc-300"
+            title="Refresh now"
+          >
+            <svg
+              class="w-3.5 h-3.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              ></path>
+            </svg>
+            <span class="hidden sm:inline">Refresh</span>
+            <span class="htmx-indicator">
+              <svg
+                class="animate-spin h-3.5 w-3.5 text-indigo-400"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  class="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  stroke-width="4"
+                ></circle>
+                <path
+                  class="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                ></path>
+              </svg>
+            </span>
+          </button>
+
+          <button
+            onclick="openAddModal()"
+            class="btn-primary flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold"
+          >
+            <svg
+              class="w-3.5 h-3.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 4v16m8-8H4"
+              ></path>
+            </svg>
+            Add API
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="relative max-w-7xl mx-auto px-4 py-10 sm:px-6 lg:px-8">
+      <!-- Overall status banner -->
+      <div
+        id="overall-banner"
+        class="surface rounded-2xl px-5 sm:px-6 py-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fadeIn"
+      >
+        <div class="flex items-center gap-4">
+          <span
+            id="overall-dot"
+            class="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-500/10 ring-1 ring-zinc-500/30 flex-shrink-0"
+          >
+            <span class="h-2.5 w-2.5 rounded-full bg-zinc-400"></span>
+          </span>
+          <div>
+            <h1
+              id="overall-text"
+              class="font-display text-xl sm:text-2xl font-bold text-white tracking-tight"
+            >
+              Checking systems…
+            </h1>
+            <p class="text-zinc-500 text-[13px] mt-0.5">
+              Health checks run every 5 minutes · dashboard refreshes every 60s
+            </p>
+          </div>
+        </div>
+        <div class="text-[13px] text-zinc-500 pl-14 sm:pl-0 sm:text-right">
+          Last updated
+          <span id="last-update" class="text-zinc-300 font-medium">--</span>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-8">
+        <div class="surface rounded-2xl p-4 sm:p-5">
+          <div
+            class="text-zinc-500 text-[11px] font-semibold uppercase tracking-widest mb-2"
+          >
+            Monitored
+          </div>
+          <div
+            class="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums"
+            id="total-apis"
+          >
+            0
+          </div>
+        </div>
+        <div class="surface rounded-2xl p-4 sm:p-5">
+          <div
+            class="flex items-center gap-1.5 text-zinc-500 text-[11px] font-semibold uppercase tracking-widest mb-2"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+            Operational
+          </div>
+          <div
+            class="font-display text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums"
+            id="operational-apis"
+          >
+            0
+          </div>
+        </div>
+        <div class="surface rounded-2xl p-4 sm:p-5">
+          <div
+            class="flex items-center gap-1.5 text-zinc-500 text-[11px] font-semibold uppercase tracking-widest mb-2"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+            Degraded
+          </div>
+          <div
+            class="font-display text-2xl sm:text-3xl font-bold text-amber-400 tabular-nums"
+            id="degraded-apis"
+          >
+            0
+          </div>
+        </div>
+        <div class="surface rounded-2xl p-4 sm:p-5">
+          <div
+            class="flex items-center gap-1.5 text-zinc-500 text-[11px] font-semibold uppercase tracking-widest mb-2"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>
+            Down
+          </div>
+          <div
+            class="font-display text-2xl sm:text-3xl font-bold text-rose-400 tabular-nums"
+            id="down-apis"
+          >
+            0
+          </div>
+        </div>
+        <div class="surface rounded-2xl p-4 sm:p-5 col-span-2 sm:col-span-1">
+          <div
+            class="text-zinc-500 text-[11px] font-semibold uppercase tracking-widest mb-2"
+          >
+            Avg Response
+          </div>
+          <div
+            class="font-display text-2xl sm:text-3xl font-bold text-indigo-400 tabular-nums"
+            id="avg-response"
+          >
+            0ms
+          </div>
+        </div>
+      </div>
+
+      <!-- Toolbar: search + filters -->
+      <div
+        class="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between mb-6"
+      >
+        <div class="relative w-full lg:max-w-xs">
+          <svg
+            class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            ></path>
+          </svg>
+          <input
+            id="search"
+            type="text"
+            placeholder="Search by name…"
+            oninput="applyFilters()"
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl surface text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-400/20 bg-transparent"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- uptime window switcher -->
+          <div
+            class="flex items-center surface rounded-xl p-1 gap-0.5 mr-1"
+            title="Uptime window"
+          >
+            <button
+              onclick="setRange(7, this)"
+              class="range-btn px-3 py-1.5 text-[12px] font-semibold"
+            >
+              7d
+            </button>
+            <button
+              onclick="setRange(30, this)"
+              class="range-btn px-3 py-1.5 text-[12px] font-semibold"
+            >
+              30d
+            </button>
+            <button
+              onclick="setRange(60, this)"
+              class="range-btn px-3 py-1.5 text-[12px] font-semibold"
+            >
+              60d
+            </button>
+            <button
+              onclick="setRange(90, this)"
+              class="range-btn active px-3 py-1.5 text-[12px] font-semibold"
+            >
+              90d
+            </button>
+          </div>
+
+          <button
+            onclick="setFilter('all', this)"
+            class="filter-btn active px-4 py-2 rounded-full font-semibold text-[13px]"
+          >
+            All
+          </button>
+          <button
+            onclick="setFilter('up', this)"
+            class="filter-btn px-4 py-2 rounded-full font-medium text-[13px] flex items-center gap-1.5"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+            Operational
+          </button>
+          <button
+            onclick="setFilter('degraded', this)"
+            class="filter-btn px-4 py-2 rounded-full font-medium text-[13px] flex items-center gap-1.5"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+            Degraded
+          </button>
+          <button
+            onclick="setFilter('down', this)"
+            class="filter-btn px-4 py-2 rounded-full font-medium text-[13px] flex items-center gap-1.5"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>
+            Down
+          </button>
+          <button
+            onclick="setFilter('unknown', this)"
+            class="filter-btn px-4 py-2 rounded-full font-medium text-[13px] flex items-center gap-1.5"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-zinc-500"></span>
+            Unknown
+          </button>
+        </div>
+      </div>
+
+      <!-- API Cards Grid -->
+      <div
+        class="grid grid-cols-1 lg:grid-cols-2 gap-5"
+        id="status-grid"
+        hx-get="/status"
+        hx-vals="js:{days: window.uptimeDays}"
+        hx-trigger="load, every 60s, refresh-grid from:body"
+        hx-swap="innerHTML"
+      >
+        <!-- Loading State -->
+        <div
+          class="lg:col-span-2 flex flex-col items-center justify-center p-16 text-zinc-500"
+        >
+          <svg
+            class="animate-spin h-8 w-8 text-indigo-400 mb-4"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"
+            ></circle>
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+            ></path>
+          </svg>
+          <p class="text-sm font-medium">Loading API status…</p>
+        </div>
+      </div>
+
+      <!-- shown when filters/search match nothing -->
+      <div
+        id="no-results"
+        class="hidden flex-col items-center justify-center p-16 text-zinc-500"
+      >
+        <div
+          class="h-12 w-12 rounded-2xl surface flex items-center justify-center mb-4"
+        >
+          <svg
+            class="w-5 h-5 text-zinc-600"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            ></path>
+          </svg>
+        </div>
+        <p class="text-sm font-semibold text-zinc-400">
+          No APIs match your filter
+        </p>
+        <p class="text-[13px] mt-1 text-zinc-600">
+          Try a different search or status filter.
+        </p>
+      </div>
+
+      <!-- Footer -->
+      <footer class="mt-14 border-t border-white/[0.06] pt-6 pb-4">
+        <div
+          class="flex flex-col sm:flex-row justify-between items-center gap-2 text-[13px] text-zinc-600"
+        >
+          <p>Dude Inc.</p>
+          <p>Checks every 5 minutes · auto-refresh every 60s</p>
+        </div>
+      </footer>
+    </div>
+
+    <!-- History Modal -->
+    <div id="modal" class="hidden fixed inset-0 z-50">
+      <div
+        class="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        onclick="closeModal()"
+      ></div>
+      <div
+        class="relative z-10 flex min-h-full items-center justify-center p-4"
+      >
+        <div id="modal-content" class="w-full max-w-3xl"></div>
+      </div>
+    </div>
+
+    <!-- Add API Modal -->
+    <div id="add-modal" class="hidden fixed inset-0 z-50">
+      <div
+        class="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        onclick="closeAddModal()"
+      ></div>
+      <div
+        class="relative z-10 flex min-h-full items-center justify-center p-4"
+      >
+        <div
+          class="w-full max-w-md rounded-3xl bg-[#0d0d11] border border-white/10 p-7 animate-slideIn shadow-2xl shadow-black/60"
+        >
+          <div class="flex justify-between items-start mb-6">
+            <div>
+              <h3 class="font-display text-lg font-bold text-white">
+                Add API to monitor
+              </h3>
+              <p class="text-[13px] text-zinc-500 mt-1">
+                We'll check it every 5 minutes and alert you on downtime.
+              </p>
+            </div>
+            <button
+              onclick="closeAddModal()"
+              class="h-8 w-8 -mt-1 -mr-1 rounded-lg flex items-center justify-center text-zinc-500 hover:text-white hover:bg-white/5 transition-colors"
+            >
+              <svg
+                class="w-[18px] h-[18px]"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M6 18L18 6M6 6l12 12"
+                ></path>
+              </svg>
+            </button>
+          </div>
+
+          <form
+            id="add-form"
+            hx-post="/apis"
+            hx-target="#add-feedback"
+            hx-swap="innerHTML"
+            class="space-y-4"
+          >
+            <div>
+              <label
+                class="block text-[13px] font-semibold text-zinc-300 mb-1.5"
+                >Name</label
+              >
+              <input
+                name="name"
+                type="text"
+                required
+                maxlength="100"
+                placeholder="Payments API"
+                class="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-400/20"
+              />
+            </div>
+            <div>
+              <label
+                class="block text-[13px] font-semibold text-zinc-300 mb-1.5"
+                >URL to check</label
+              >
+              <input
+                name="url"
+                type="url"
+                required
+                placeholder="https://api.example.com/health"
+                class="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-400/20"
+              />
+            </div>
+
+            <div id="add-feedback"></div>
+
+            <button
+              type="submit"
+              class="btn-primary w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm"
+            >
+              <span class="htmx-indicator">
+                <svg
+                  class="animate-spin h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    class="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="4"
+                  ></circle>
+                  <path
+                    class="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                  ></path>
+                </svg>
+              </span>
+              Add &amp; run first check
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let activeFilter = "all";
+      // uptime window in days; sent with every HTMX request via hx-vals
+      window.uptimeDays = 90;
+
+      // ---- shared tooltip (uptime bar + modal chart) ----
+      // Event delegation, so it keeps working after every HTMX swap.
+      const dayTip = document.createElement("div");
+      dayTip.id = "day-tooltip";
+      document.body.appendChild(dayTip);
+
+      document.addEventListener("mouseover", (e) => {
+        const el = e.target.closest && e.target.closest("[data-tooltip]");
+        if (!el) {
+          dayTip.classList.remove("show");
+          return;
+        }
+        dayTip.textContent = el.dataset.tooltip;
+        dayTip.classList.add("show");
+
+        const r = el.getBoundingClientRect();
+        const tw = dayTip.offsetWidth;
+        const th = dayTip.offsetHeight;
+
+        // center above the segment, clamped to the viewport
+        let x = r.left + r.width / 2 - tw / 2;
+        x = Math.max(8, Math.min(x, window.innerWidth - tw - 8));
+        let y = r.top - th - 10;
+        if (y < 8) y = r.bottom + 10; // flip below if there's no room above
+
+        dayTip.style.left = x + "px";
+        dayTip.style.top = y + "px";
+      });
+
+      document.addEventListener(
+        "scroll",
+        () => dayTip.classList.remove("show"),
+        true,
+      );
+
+      function setRange(days, btn) {
+        window.uptimeDays = days;
+        document
+          .querySelectorAll(".range-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.body.dispatchEvent(new Event("refresh-grid"));
+      }
+
+      function updateStats() {
+        const cards = document.querySelectorAll(".api-card");
+        let operational = 0,
+          degraded = 0,
+          down = 0,
+          totalResponse = 0,
+          withResponse = 0;
+
+        cards.forEach((card) => {
+          const status = card.dataset.status;
+          const response = parseInt(card.dataset.response) || 0;
+
+          if (status === "up") operational++;
+          if (status === "degraded") degraded++;
+          if (status === "down") down++;
+          if (response > 0) {
+            totalResponse += response;
+            withResponse++;
+          }
+        });
+
+        const avg =
+          withResponse > 0 ? Math.round(totalResponse / withResponse) : 0;
+
+        document.getElementById("total-apis").textContent = cards.length;
+        document.getElementById("operational-apis").textContent = operational;
+        document.getElementById("degraded-apis").textContent = degraded;
+        document.getElementById("down-apis").textContent = down;
+        document.getElementById("avg-response").textContent = avg + "ms";
+
+        updateBanner(cards.length, operational, degraded, down);
+      }
+
+      function updateBanner(total, operational, degraded, down) {
+        const text = document.getElementById("overall-text");
+        const dot = document.getElementById("overall-dot");
+        if (!text || !dot) return;
+
+        let label, ring, fill;
+        if (total === 0) {
+          label = "No APIs monitored yet";
+          ring = "bg-zinc-500/10 ring-zinc-500/30";
+          fill = "bg-zinc-400";
+        } else if (down > 0) {
+          label = down === 1 ? "1 system is down" : down + " systems are down";
+          ring = "bg-rose-500/10 ring-rose-500/40";
+          fill = "bg-rose-400 animate-pulse";
+        } else if (degraded > 0) {
+          label = "Degraded performance";
+          ring = "bg-amber-500/10 ring-amber-500/40";
+          fill = "bg-amber-400";
+        } else if (operational === total) {
+          label = "All systems operational";
+          ring = "bg-emerald-500/10 ring-emerald-500/40";
+          fill = "bg-emerald-400";
+        } else {
+          label = "Partially monitored";
+          ring = "bg-zinc-500/10 ring-zinc-500/30";
+          fill = "bg-zinc-400";
+        }
+
+        text.textContent = label;
+        dot.className =
+          "flex h-10 w-10 items-center justify-center rounded-full ring-1 flex-shrink-0 " +
+          ring;
+        dot.firstElementChild.className = "h-2.5 w-2.5 rounded-full " + fill;
+      }
+
+      function setFilter(status, btn) {
+        activeFilter = status;
+        document
+          .querySelectorAll(".filter-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        applyFilters();
+      }
+
+      function applyFilters() {
+        const q = document.getElementById("search").value.trim().toLowerCase();
+        const cards = document.querySelectorAll(".api-card");
+        let visible = 0;
+
+        cards.forEach((card) => {
+          const matchesStatus =
+            activeFilter === "all" || card.dataset.status === activeFilter;
+          const haystack = (card.dataset.name || "").toLowerCase();
+          const matchesSearch = q === "" || haystack.includes(q);
+
+          const show = matchesStatus && matchesSearch;
+          card.style.display = show ? "" : "none";
+          if (show) visible++;
+        });
+
+        const empty = document.getElementById("no-results");
+        empty.classList.toggle("hidden", !(cards.length > 0 && visible === 0));
+        empty.classList.toggle("flex", cards.length > 0 && visible === 0);
+      }
+
+      // History modal
+      function openModal() {
+        document.getElementById("modal-content").innerHTML =
+          '<div class="rounded-3xl bg-[#0d0d11] border border-white/10 p-12 flex justify-center"><svg class="animate-spin h-8 w-8 text-indigo-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg></div>';
+        document.getElementById("modal").classList.remove("hidden");
+        document.body.style.overflow = "hidden";
+      }
+
+      function closeModal() {
+        document.getElementById("modal").classList.add("hidden");
+        document.body.style.overflow = "";
+      }
+
+      // Add API modal
+      function openAddModal() {
+        document.getElementById("add-feedback").innerHTML = "";
+        document.getElementById("add-modal").classList.remove("hidden");
+        document.body.style.overflow = "hidden";
+        document.querySelector('#add-form input[name="name"]').focus();
+      }
+
+      function closeAddModal() {
+        document.getElementById("add-modal").classList.add("hidden");
+        document.getElementById("add-form").reset();
+        document.getElementById("add-feedback").innerHTML = "";
+        document.body.style.overflow = "";
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeModal();
+          closeAddModal();
+        }
+      });
+
+      // recompute stats and re-apply filters after every HTMX swap
+      document.body.addEventListener("htmx:afterSwap", (e) => {
+        if (
+          e.detail.target.id === "status-grid" ||
+          e.detail.target.classList.contains("api-card")
+        ) {
+          updateStats();
+          applyFilters();
+          document.getElementById("last-update").textContent =
+            new Date().toLocaleTimeString();
+        }
+      });
+
+      // server fires this after a successful add — clear the form inputs
+      document.body.addEventListener("api-added", () => {
+        document.getElementById("add-form").reset();
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,221 @@
+{{define "api-history.html"}}
+<div
+  class="rounded-3xl bg-[#0d0d11] border border-white/10 max-h-[85vh] overflow-y-auto animate-slideIn shadow-2xl shadow-black/60"
+>
+  <!-- Modal header -->
+  <div
+    class="sticky top-0 z-10 bg-[#0d0d11]/95 backdrop-blur-xl border-b border-white/[0.07] px-7 py-5 flex justify-between items-start gap-3"
+  >
+    <div class="min-w-0">
+      <div class="flex items-center gap-2.5">
+        <span class="relative flex h-2 w-2 flex-shrink-0">
+          {{if eq .Api.Status "up"}}
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+          {{else if eq .Api.Status "down"}}
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-60"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-400"></span>
+          {{else if eq .Api.Status "degraded"}}
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
+          {{else}}
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-zinc-500"></span>
+          {{end}}
+        </span>
+        <h3 class="font-display text-lg font-bold text-white tracking-tight truncate">
+          {{.Api.Name}}
+        </h3>
+      </div>
+      <p class="mt-1 ml-[18px] text-xs text-zinc-500">
+        Checked every 5 minutes
+        {{if .Api.LastCheckAgo}}· last check {{.Api.LastCheckAgo}}{{end}}
+      </p>
+    </div>
+    <div class="flex items-center gap-3 flex-shrink-0">
+      <span
+        class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full
+          {{if eq .Api.Status "up"}} bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/25
+          {{else if eq .Api.Status "down"}} bg-rose-400/10 text-rose-300 ring-1 ring-inset ring-rose-400/25
+          {{else if eq .Api.Status "degraded"}} bg-amber-400/10 text-amber-300 ring-1 ring-inset ring-amber-400/25
+          {{else}} bg-zinc-400/10 text-zinc-400 ring-1 ring-inset ring-zinc-400/20
+          {{end}}"
+      >
+        {{.Api.Status}}
+      </span>
+      <button
+        onclick="closeModal()"
+        class="h-8 w-8 rounded-lg flex items-center justify-center text-zinc-500 hover:text-white hover:bg-white/5 transition-colors"
+      >
+        <svg
+          class="w-[18px] h-[18px]"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M6 18L18 6M6 6l12 12"
+          ></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="p-7 space-y-7">
+    <!-- Summary -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="rounded-xl bg-white/[0.03] border border-white/[0.07] p-4">
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500 mb-1.5">
+          Uptime {{.Api.WindowDays}}d
+        </div>
+        <div class="text-lg font-bold tabular-nums {{.Api.UptimeClass}}">
+          {{.Api.UptimePct}}
+        </div>
+      </div>
+      <div class="rounded-xl bg-white/[0.03] border border-white/[0.07] p-4">
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500 mb-1.5">
+          Avg response
+        </div>
+        <div class="text-lg font-bold tabular-nums text-indigo-400">{{.AvgResponse}}ms</div>
+      </div>
+      <div class="rounded-xl bg-white/[0.03] border border-white/[0.07] p-4">
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500 mb-1.5">
+          Max response
+        </div>
+        <div class="text-lg font-bold tabular-nums text-amber-400">{{.MaxResponse}}ms</div>
+      </div>
+      <div class="rounded-xl bg-white/[0.03] border border-white/[0.07] p-4">
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500 mb-1.5">
+          Checks shown
+        </div>
+        <div class="text-lg font-bold tabular-nums text-zinc-200">{{.TotalChecks}}</div>
+      </div>
+    </div>
+
+    <!-- Response time chart -->
+    {{if .Chart}}
+    <div>
+      <h4
+        class="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 mb-2.5"
+      >
+        Response time — last {{.TotalChecks}} checks
+        <span class="normal-case font-normal tracking-normal text-zinc-600">(oldest → newest)</span>
+      </h4>
+      <div
+        class="flex items-end gap-[2px] h-32 rounded-xl bg-white/[0.02] border border-white/[0.07] p-3"
+      >
+        {{range .Chart}}
+        <div
+          class="flex-1 min-w-[3px] rounded-full {{.BarClass}}"
+          style="height: {{.HeightPct}}%"
+          data-tooltip="{{.CheckedAt}} — {{.ResponseTime}}ms ({{.Status}})"
+        ></div>
+        {{end}}
+      </div>
+    </div>
+    {{end}}
+
+    <!-- Incidents -->
+    <div>
+      <h4
+        class="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 mb-2.5"
+      >
+        Recent incidents
+      </h4>
+      {{if .Incidents}}
+      <div class="space-y-2">
+        {{range .Incidents}}
+        <div
+          class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3"
+        >
+          <div class="flex items-center gap-2.5 text-sm">
+            <span
+              class="h-2 w-2 rounded-full flex-shrink-0 {{if .Ongoing}}bg-rose-400 animate-pulse{{else}}bg-zinc-600{{end}}"
+            ></span>
+            <span class="text-zinc-200">{{.StartedAt}}</span>
+            {{if .Ongoing}}
+            <span
+              class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-400/10 text-rose-300 ring-1 ring-inset ring-rose-400/25"
+              >Ongoing</span
+            >
+            {{else}}
+            <span class="text-zinc-600">→</span>
+            <span class="text-zinc-400">{{.ResolvedAt}}</span>
+            {{end}}
+          </div>
+          <div class="text-xs text-zinc-500 pl-[18px] sm:pl-0">
+            {{if .Ongoing}}down for {{.Duration}}{{else}}lasted {{.Duration}}{{end}}
+          </div>
+        </div>
+        {{end}}
+      </div>
+      {{else}}
+      <div
+        class="flex items-center gap-2.5 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.04] px-4 py-3 text-sm text-emerald-300/90"
+      >
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        No incidents recorded
+      </div>
+      {{end}}
+    </div>
+
+    <!-- Recent checks table -->
+    <div>
+      <h4
+        class="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 mb-2.5"
+      >
+        Recent checks
+      </h4>
+      {{if .Checks}}
+      <div
+        class="rounded-xl border border-white/[0.07] overflow-hidden max-h-72 overflow-y-auto"
+      >
+        <table class="w-full text-sm">
+          <thead class="bg-[#131318] sticky top-0">
+            <tr
+              class="text-left text-[11px] font-semibold uppercase tracking-widest text-zinc-500"
+            >
+              <th class="px-4 py-3">Time</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Response</th>
+              <th class="px-4 py-3">Error</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/[0.05]">
+            {{range .Checks}}
+            <tr class="hover:bg-white/[0.025] transition-colors">
+              <td class="px-4 py-2.5 text-zinc-300 whitespace-nowrap tabular-nums">
+                {{.CheckedAt}}
+              </td>
+              <td class="px-4 py-2.5">
+                <span
+                  class="inline-flex items-center gap-1.5 text-xs font-semibold capitalize {{if eq .Status "up"}}text-emerald-400{{else}}text-rose-400{{end}}"
+                >
+                  <span
+                    class="h-1.5 w-1.5 rounded-full {{if eq .Status "up"}}bg-emerald-400{{else}}bg-rose-400{{end}}"
+                  ></span>
+                  {{.Status}}
+                </span>
+              </td>
+              <td class="px-4 py-2.5 text-zinc-300 tabular-nums">{{.ResponseTime}}ms</td>
+              <td
+                class="px-4 py-2.5 text-zinc-500 text-xs max-w-[200px] truncate"
+                title="{{.Error}}"
+              >
+                {{if .Error}}{{.Error}}{{else}}—{{end}}
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <p class="text-sm text-zinc-600">No checks recorded yet.</p>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}
